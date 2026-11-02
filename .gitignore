@@ -176,3 +176,7 @@ docs/_playbook-sync/
 # Disposable Self-Test models, local profiles and verification logs.
 /test-artifacts/
 /v04-build.log
+
+# Independent user-fork knowledge resource; preserve its own Git history and licenses.
+/resources/knowledge-bases/HJPLUS_Taiwan_Architect_KB/
+/resources/knowledge-bases/state.local.json

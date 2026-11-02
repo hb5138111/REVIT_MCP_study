@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "resources": [
+    {
+      "id": "tw-architect-kb-fork",
+      "title": "台灣建築師知識庫 — hb5138111 fork",
+      "checkoutPath": "resources/knowledge-bases/HJPLUS_Taiwan_Architect_KB",
+      "origin": "https://github.com/hb5138111/HJPLUS_Taiwan_Architect_KB.git",
+      "upstream": "https://github.com/h30190/HJPLUS_Taiwan_Architect_KB.git",
+      "defaultBranch": "main",
+      "entryPoint": "raw/index.md",
+      "indexPath": "docs/kb.json",
+      "instructionsPath": "AGENTS.md",
+      "role": "external-reference",
+      "documentationLicense": "CC-BY-SA-4.0",
+      "codeLicense": "Apache-2.0",
+      "updatePolicy": "clean-default-branch-fast-forward-from-origin",
+      "freshnessPolicy": {
+        "timezone": "Asia/Taipei",
+        "checkBeforeFirstDailyUse": true,
+        "backgroundCheckTime": "08:00",
+        "statePath": "resources/knowledge-bases/state.local.json",
+        "requireSuccessfulFetch": true,
+        "autoUpdateOriginOnlyWhenSafe": true,
+        "upstreamChanges": "fetch-and-report; preserve fork history",
+        "notifyOn": ["meaningful-update", "failure", "required-user-action"]
+      },
+      "runtimeIntegration": "local-development-resource; existing knowledge MCP retains its configured source"
+    }
+  ]
+}

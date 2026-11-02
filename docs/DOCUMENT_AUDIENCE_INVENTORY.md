@@ -60,6 +60,7 @@ These must remain understandable by both sides.
 | `CHANGELOG.md` | users and maintainers | Release history |
 | `scripts/README.md` | installers and maintainers | Script usage |
 | `pyRevit_Tools/README.md` | pyRevit users | pyRevit-specific notes |
+| `resources/knowledge-bases/README.md` | BIM developers and knowledge maintainers | Traditional Chinese; independent user-fork checkout, safe branch updates, provenance, licenses, and local-resource/runtime-source boundaries |
 | `docs/BIM_MCP/**` | public knowledge site | Teaching and visual explanations |
 | `docs/troubleshoot-first-install.md` | users | First-install troubleshooting |
 | `docs/slides.md` | presenters | Slide index |
