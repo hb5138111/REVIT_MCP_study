@@ -521,3 +521,42 @@ Before answering with project-specific facts:
 3. If a domain method applies, did I read and follow the domain file?
 4. If active view/level/selection matters, did I re-anchor in this turn?
 5. If I changed docs or counts, did I run QA/QC or state why I could not?
+
+## External knowledge resources
+
+The user-owned Taiwan Architect KB fork is registered in
+`resources/knowledge-bases/resources.json`. Read
+`resources/knowledge-bases/README.md` for the checkout location, branch management,
+licenses, and the boundary between local content and the configured knowledge MCP.
+Use `scripts/manage-architect-kb.ps1` to inspect, fetch, or fast-forward the resource.
+The nested checkout is an independent, gitignored repository; do not add its files
+to this project's index. Preserve this project's Domain SOP authority. When working
+inside the KB, read its `AGENTS.md` and `raw/index.md`, retain verification metadata,
+and record the source commit and relative path for any reused knowledge.
+
+### Daily check before using the knowledge resource
+
+Before the first use of this resource or its knowledge MCP on each Asia/Taipei
+calendar day, inspect the checkout with `manage-architect-kb.ps1 -Action Status`.
+Treat `resources/knowledge-bases/state.local.json` as a successful daily check only
+when it records a completed `Fetch`, `referencesMayBeStale=false`, an `observedAt`
+date matching today in Asia/Taipei, the configured origin/upstream URLs, and the
+same checkout HEAD and branch. A Status-only snapshot or failed network attempt is not a
+completed check. Recheck if the branch or HEAD changes, or the user requests it.
+
+If no qualifying check exists, run `manage-architect-kb.ps1 -Action Fetch -AsJson`
+before reading knowledge. This downloads origin/upstream objects and reports
+available updates without changing the working files. If origin/main has newer
+commits, use the existing Update action only on a clean main tracking origin/main
+that can fast-forward. After a checkout update, run the KB's `validate_okf.py` and
+`kb_index.py`, then verify the new HEAD, clean state, and index. Resolve an available
+Python executable from the local runtime; do not rely on a Windows Store alias.
+
+Persist the successful Fetch report to state.local.json only after the whole check
+completes. If a safe update changed HEAD, include the final HEAD, branch, comparisons,
+and index verification in that report while retaining the successful fetch time.
+Do not label a blocked update or failed validation as completed. Preserve an older
+successful record on failure and report that current freshness could not be confirmed.
+Local edits, topic branches, divergent history, and upstream-only changes require
+an actionable report; never reset, switch branches, merge upstream, push, publish,
+or touch Revit models as part of this daily check. When nothing changed, remain quiet.
