@@ -274,7 +274,14 @@ namespace RevitMCP.Core.Drawing
                         }
                     }
                     else if(package.Profile.ViewStrategy==DrawingViewStrategy.Existing)
-                    {if(!Viewport.CanAddViewToSheet(document,new ElementId(blueprint.SourceSheetId),source.Id))throw new ArgumentException("現有模型視圖已放置或不可上圖紙。");}
+                    {
+                        // Auto-layout has no source Sheet (id 0). Query placement without creating
+                        // a preview Sheet; Apply still checks CanAddViewToSheet against the real target.
+                        bool available=blueprint.AutoLayout
+                            ?source.GetPlacementOnSheetStatus()==ViewPlacementOnSheetStatus.NotPlaced
+                            :Viewport.CanAddViewToSheet(document,new ElementId(blueprint.SourceSheetId),source.Id);
+                        if(!available)throw new ArgumentException("現有模型視圖已放置或不可上圖紙。");
+                    }
                     else if(names.Values.Contains(row.ViewName,StringComparer.OrdinalIgnoreCase))throw new ArgumentException("視圖名稱已使用。");
                 }
                 catch(Exception e){row.Change=DrawingChange.Conflict;row.Issues.Add(e.Message);}
