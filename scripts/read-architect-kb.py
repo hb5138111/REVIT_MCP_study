@@ -1,18 +1,20 @@
 """Bounded, resumable read-only KB review. Captured text is not called reviewed
 until the reader explicitly acknowledges the displayed chunk. No KB mutation."""
-import argparse, hashlib, json, sys
+import argparse, hashlib, json, subprocess, sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
 
 root = Path(__file__).resolve().parents[1]
 kb = root / 'resources/knowledge-bases/HJPLUS_Taiwan_Architect_KB'
-out = root / 'test-artifacts/architect-kb-restudy-20261013'
-manifest = out / 'reading-manifest.json'
+head = subprocess.run(['git', '-C', str(kb), 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
 parser = argparse.ArgumentParser()
 parser.add_argument('action', choices=['prepare', 'next', 'show', 'ack', 'status'])
 parser.add_argument('--chunk', type=int)
 parser.add_argument('--characters', type=int, default=18000)
+parser.add_argument('--out', help='Receipt folder; defaults to one per KB commit under test-artifacts/.')
 a = parser.parse_args()
+out = Path(a.out) if a.out else root / f'test-artifacts/architect-kb-review/{head[:12]}'
+manifest = out / 'reading-manifest.json'
 def save(m): manifest.write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding='utf-8')
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest().upper()
 if a.action == 'prepare':
@@ -26,7 +28,7 @@ if a.action == 'prepare':
                 0 if p.name.lower() == 'index.md' else 1 if p.name.lower() == 'domain.md' else 2 if p.name == 'SKILL.md' else 3, str(rel))
     files.sort(key=order)
     m = {'Source': 'https://github.com/hb5138111/HJPLUS_Taiwan_Architect_KB',
-         'PinnedCommit': 'c24d2434806a44ea334fc22ce8e82d09381acf94', 'License': 'CC-BY-SA-4.0',
+         'PinnedCommit': head, 'License': 'CC-BY-SA-4.0',
          'Files': [{'Path': str(p.relative_to(kb)).replace('\\', '/'), 'Sha256': sha(p), 'Characters': len(p.read_text(encoding='utf-8-sig')), 'ReviewedThrough': 0} for p in files],
          'CursorFile': 0, 'CursorOffset': 0, 'Chunks': []}
     save(m)

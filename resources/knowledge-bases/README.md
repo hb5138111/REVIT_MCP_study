@@ -29,7 +29,11 @@
 
 ### 手動管理入口
 
-在 Revit MCP 專案根目錄，以 PowerShell 7 執行：
+在 Revit MCP 專案根目錄，以 PowerShell 7（`pwsh`）執行。Windows 內建的 PowerShell 5.1 不能用：腳本開頭要求 7.0，而且 5.1 會把 git 的進度訊息當成錯誤，讓 `Fetch` / `Update` 中斷。沒有 `pwsh` 時先安裝：
+
+```powershell
+winget install --id Microsoft.PowerShell --source winget
+```
 
 ```powershell
 # 讀取分支、版本與目前 remote refs 的差異；不連網、不更動 checkout。
@@ -72,6 +76,8 @@ python scripts/validate_okf.py
 python scripts/kb_index.py --pretty
 node mcp/test/smoke.js docs/kb.json
 ```
+
+需要逐段完整讀過整個知識庫時，在 Revit MCP 專案根目錄用 `scripts/read-architect-kb.py`（`prepare` → `next` → 讀完後 `ack --chunk N`，可隨時 `status`）。讀取紀錄依知識庫 commit 存在 gitignored 的 `test-artifacts/architect-kb-review/<commit>/`；知識庫內容在讀取途中變動時會停止，不混用不同版本。
 
 `validate_okf.py` 是知識結構驗證；它通過不代表條文、工程數值已查證。`smoke.js` 列出固定查詢的排序結果，供檢視；它不是法規正確性的判定。
 
