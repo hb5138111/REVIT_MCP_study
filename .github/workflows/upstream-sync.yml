@@ -1,0 +1,96 @@
+name: 上游同步（shuotao/REVIT_MCP_study）
+
+# 本 fork 專用：每週檢查上游 main 有沒有新 commit，自動試著合併進一條新分支，
+# 但永遠不直接改 main——合併一律由人走 PR。
+#
+# - 上游沒有新東西：什麼都不做。
+# - 可以乾淨合併：推送 sync/upstream-YYYYMMDD 分支（從 origin/main 開出、--no-ff 合併上游），
+#   repo 首頁會出現「Compare & pull request」，由你開 PR；PR 由你開，CI 才會照常跑
+#   （GITHUB_TOKEN 推送或開的 PR 不會觸發其他 workflow）。
+# - 有衝突：不推送任何東西，這次執行標為失敗（GitHub 會寄信通知），
+#   衝突檔清單寫在執行摘要；再請 Claude 依 log/2026-12.md 的做法處理。
+#
+# 本 fork 自己開發的 commit 不會被丟掉：合併是「把上游加進來」，不是用上游覆蓋。
+# 不要改用 GitHub 的「Sync fork」按鈕：分歧時它會提供「Discard commits」，會丟掉本 fork 的 commit。
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"   # 每週一 01:00 UTC（台灣 09:00）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'hb5138111/REVIT_MCP_study'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 取得上游
+        run: |
+          git remote add upstream https://github.com/shuotao/REVIT_MCP_study.git
+          git fetch --no-tags upstream main
+          git fetch --no-tags origin '+refs/heads/sync/upstream-*:refs/remotes/origin/sync/upstream-*' || true
+
+      - name: 試著合併
+        run: |
+          set -euo pipefail
+          UP=$(git rev-parse upstream/main)
+          MAIN=$(git rev-parse origin/main)
+          UP_SHORT=$(git rev-parse --short "$UP")
+          NEW=$(git rev-list --count "$MAIN..$UP")
+
+          if [ "$NEW" -eq 0 ]; then
+            echo "✅ 上游沒有新 commit，main 已是最新。" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # 已經有一條同步分支包含這次的上游與目前的 main → 等你開 PR / 合併即可，不重複推
+          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/sync/upstream-*'); do
+            if git merge-base --is-ancestor "$UP" "$b" && git merge-base --is-ancestor "$MAIN" "$b"; then
+              echo "ℹ️ 分支 ${b#origin/} 已包含上游 $UP_SHORT，請直接用它開 PR。" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+
+          BRANCH="sync/upstream-$(date -u +%Y%m%d)"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH" "$MAIN"
+
+          if git merge --no-ff --no-edit -m "Merge upstream shuotao/REVIT_MCP_study main ($UP_SHORT)" upstream/main; then
+            git push origin "$BRANCH"
+            {
+              echo "✅ 上游有 $NEW 個新 commit，已乾淨合併並推送到 \`$BRANCH\`。"
+              echo ""
+              echo "下一步：到 repo 首頁按「Compare & pull request」開 PR 到 main，CI 通過後再合併。"
+              echo ""
+              echo "上游新 commit："
+              echo '```'
+              git log --format='%h %cs %s' "$MAIN..$UP" | head -50
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            CONFLICTS=$(git diff --name-only --diff-filter=U)
+            git merge --abort
+            {
+              echo "⚠️ 上游有 $NEW 個新 commit，但與本 fork 有衝突，沒有推送任何東西。"
+              echo ""
+              echo "衝突檔（$(echo "$CONFLICTS" | wc -l) 個）："
+              echo '```'
+              echo "$CONFLICTS"
+              echo '```'
+              echo "請 Claude 開新分支手動合併（做法見 log/2026-12.md 的上游同步紀錄）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::上游合併有衝突，需要人工處理（見執行摘要）"
+            exit 1
+          fi
