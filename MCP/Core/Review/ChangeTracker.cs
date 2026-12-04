@@ -30,7 +30,33 @@ namespace RevitMCP.Core.Review
             public bool ByAI;
             public int Added, Modified, Deleted;
             public List<long> AddedIds, ModifiedIds, DeletedIds;
-            public Dictionary<string, int> CategoryCounts;
+            public List<long> CategoryProbeIds; // 供 get_recent_changes 惰性解析類別（handler 內不碰 GetElement）
+        }
+
+        private static bool _subscribed;
+
+        /// <summary>
+        /// 首次呼叫 get_model_snapshot / get_recent_changes 時才訂閱 DocumentChanged（惰性訂閱），
+        /// 不在 OnStartup 掛事件，未使用本功能的 session 不承擔此開銷。紀錄從訂閱當下開始。
+        /// </summary>
+        public static void EnsureSubscribed(Autodesk.Revit.ApplicationServices.Application app)
+        {
+            lock (Gate)
+            {
+                if (_subscribed || app == null) return;
+                app.DocumentChanged += OnDocumentChanged;
+                _subscribed = true;
+            }
+        }
+
+        public static void Unsubscribe(Autodesk.Revit.ApplicationServices.Application app)
+        {
+            lock (Gate)
+            {
+                if (!_subscribed || app == null) return;
+                app.DocumentChanged -= OnDocumentChanged;
+                _subscribed = false;
+            }
         }
 
         public static void OnDocumentChanged(object sender, DocumentChangedEventArgs e)
@@ -45,15 +71,6 @@ namespace RevitMCP.Core.Review
                 var deleted = e.GetDeletedElementIds();
                 var names = e.GetTransactionNames()?.ToList() ?? new List<string>();
 
-                var cats = new Dictionary<string, int>();
-                foreach (var id in added.Concat(modified).Take(2000))
-                {
-                    string c;
-                    try { c = doc.GetElement(id)?.Category?.Name; } catch { c = null; }
-                    if (string.IsNullOrEmpty(c)) continue;
-                    cats[c] = cats.TryGetValue(c, out int n) ? n + 1 : 1;
-                }
-
                 var entry = new ChangeEntry
                 {
                     Time = DateTime.Now,
@@ -67,7 +84,7 @@ namespace RevitMCP.Core.Review
                     AddedIds = added.Take(SampleIds).Select(i => (long)i.GetIdValue()).ToList(),
                     ModifiedIds = modified.Take(SampleIds).Select(i => (long)i.GetIdValue()).ToList(),
                     DeletedIds = deleted.Take(SampleIds).Select(i => (long)i.GetIdValue()).ToList(),
-                    CategoryCounts = cats
+                    CategoryProbeIds = added.Concat(modified).Take(2000).Select(i => (long)i.GetIdValue()).ToList()
                 };
 
                 lock (Gate)
