@@ -39,6 +39,7 @@ namespace RevitMCP.Core
 
         private object GetModelSnapshot(JObject parameters)
         {
+            ChangeTracker.EnsureSubscribed(_uiApp.Application);
             UIDocument uidoc = _uiApp.ActiveUIDocument ?? throw new Exception("目前沒有開啟的專案");
             Document doc = uidoc.Document;
             View av = doc.ActiveView;
@@ -170,6 +171,7 @@ namespace RevitMCP.Core
 
         private object GetRecentChanges(JObject parameters)
         {
+            ChangeTracker.EnsureSubscribed(_uiApp.Application);
             Document doc = _uiApp.ActiveUIDocument?.Document;
             long since = parameters["sinceSeq"]?.Value<long>() ?? 0;
             int limit = Math.Max(1, Math.Min(200, parameters["limit"]?.Value<int>() ?? 50));
@@ -180,7 +182,7 @@ namespace RevitMCP.Core
             {
                 currentSeq = ChangeTracker.CurrentSeq,
                 count = list.Count,
-                note = "紀錄從 Revit 啟動本外掛後開始。byAI=true 僅代表交易名稱以 AI:/MCP 開頭（本組檢討/安全編輯工具都會加），其他舊工具的修改可能顯示 false。operation=TransactionGroupRolledBack 是試跑（dryRun）回滾，模型最終未變更",
+                note = "紀錄從本工具（或 get_model_snapshot）首次被呼叫時開始訂閱，之前的變更不會有紀錄。byAI=true 僅代表交易名稱以 AI:/MCP 開頭（本組檢討/安全編輯工具都會加），其他舊工具的修改可能顯示 false。operation=TransactionGroupRolledBack 是試跑（dryRun）回滾，模型最終未變更",
                 changes = list.Select(c => new
                 {
                     seq = c.Seq,
@@ -192,12 +194,27 @@ namespace RevitMCP.Core
                     added = c.Added,
                     modified = c.Modified,
                     deleted = c.Deleted,
-                    categories = c.CategoryCounts,
+                    categories = ResolveCategoryCounts(doc, c),
                     sampleAddedIds = c.AddedIds,
                     sampleModifiedIds = c.ModifiedIds,
                     sampleDeletedIds = c.DeletedIds
                 }).ToList()
             };
+        }
+
+        /// <summary>惰性解析類別統計：僅在 get_recent_changes 被呼叫時、且紀錄屬於目前文件時才查元素；已不存在的 ID 略過。</summary>
+        private static Dictionary<string, int> ResolveCategoryCounts(Document doc, ChangeTracker.ChangeEntry c)
+        {
+            var cats = new Dictionary<string, int>();
+            if (doc == null || c.Document != doc.Title || c.CategoryProbeIds == null) return cats;
+            foreach (long idv in c.CategoryProbeIds)
+            {
+                string name;
+                try { name = doc.GetElement(new ElementId((IdType)idv))?.Category?.Name; } catch { name = null; }
+                if (string.IsNullOrEmpty(name)) continue;
+                cats[name] = cats.TryGetValue(name, out int n) ? n + 1 : 1;
+            }
+            return cats;
         }
 
         /// <summary>清除 check_beam_clear_height / check_mep_spacing 放的檢討標記（只動 ApplicationId = RevitMCP.Review 的 DirectShape）。</summary>
@@ -294,8 +311,8 @@ namespace RevitMCP.Core
                 viewName = view.Name,
                 viewType = view.ViewType.ToString(),
                 pixelSize = px,
-                mimeType = "image/png",
-                imageBase64 = Convert.ToBase64String(bytes)
+                MimeType = "image/png",
+                ImageBase64 = Convert.ToBase64String(bytes)
             };
         }
     }

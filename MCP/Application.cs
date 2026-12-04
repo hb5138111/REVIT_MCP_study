@@ -171,8 +171,6 @@ namespace RevitMCP
                 // 避免 HTTP.sys 孤兒 Request Queue 佔住 port。
                 AppDomain.CurrentDomain.ProcessExit += (s, e) => EmergencyStopSocket();
 
-                // 模型變更紀錄（供 get_recent_changes）：讓 AI 不看螢幕也知道模型被改了什麼
-                application.ControlledApplication.DocumentChanged += Core.Review.ChangeTracker.OnDocumentChanged;
 
                 Logger.Info("RevitMCP Plugin 已成功載入");
 
@@ -194,6 +192,7 @@ namespace RevitMCP
         {
             try
             {
+                // 模型變更紀錄改為首次呼叫 get_model_snapshot / get_recent_changes 時才訂閱（ChangeTracker.EnsureSubscribed），這裡只負責解除
                 try { application.ControlledApplication.DocumentChanged -= Core.Review.ChangeTracker.OnDocumentChanged; } catch { }
 
                 // 4.4 雙向連動：關掉外掛前一定要解除訂閱，否則 Revit 內部仍持有這個委派的參照，
