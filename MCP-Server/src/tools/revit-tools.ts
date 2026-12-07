@@ -42,9 +42,16 @@ export async function executeRevitTool(
     // 逾時後 Revit 仍會繼續跑，重跑會重複放標記，所以給 300 秒。
     const LONG_RUNNING_COMMANDS = new Set(["check_beam_clear_height", "check_mep_spacing", "export_view_image", "batch_modify_elements"]);
 
-    const timeoutMs = LONG_RUNNING_COMMANDS.has(commandName)
+    // 批次出 PDF：每張圖紙各匯出一次，數十張大圖可能要十幾分鐘。逾時斷在中途時 Revit 仍會繼續輸出，
+    // 使用者卻看到失敗 —— 所以給 30 分鐘。雲形線標註要掃全專案的 Viewport 與雲形線，給 120 秒。
+    const BATCH_EXPORT_COMMANDS = new Set(["export_sheets_pdf"]);
+    const REVISION_SLOW_COMMANDS = new Set(["annotate_revision_clouds"]);
+
+    const timeoutMs = BATCH_EXPORT_COMMANDS.has(commandName)
+        ? 1800000
+        : LONG_RUNNING_COMMANDS.has(commandName)
         ? 300000
-        : CROSS_DOC_COMMANDS.has(commandName) || SLOW_COMMANDS.has(commandName) ? 120000 : 30000;
+        : CROSS_DOC_COMMANDS.has(commandName) || SLOW_COMMANDS.has(commandName) || REVISION_SLOW_COMMANDS.has(commandName) ? 120000 : 30000;
 
     // 發送命令到 Revit
     const response = await client.sendCommand(commandName, args, timeoutMs);

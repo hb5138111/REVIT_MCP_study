@@ -1040,6 +1040,23 @@ namespace RevitMCP.Core
                         result = ClearReviewMarkers(parameters);
                         break;
 
+                    // ── 圖紙 PDF 匯出與修訂（Commands/CommandExecutor.SheetRevision.cs，移植自 Rirychh/revit-mcp）──
+                    case "export_sheets_pdf":
+                        result = ExportSheetsPdf(parameters);
+                        break;
+                    case "list_revisions":
+                        result = ListRevisions();
+                        break;
+                    case "create_revision_clouds":
+                        result = CreateRevisionClouds(parameters);
+                        break;
+                    case "annotate_revision_clouds":
+                        result = AnnotateRevisionClouds(parameters);
+                        break;
+                    case "write_revision_notes":
+                        result = WriteRevisionNotes(parameters);
+                        break;
+
                     default:
                         throw new NotImplementedException($"未實作的命令: {request.CommandName}");
                 }
